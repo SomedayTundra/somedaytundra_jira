@@ -1,0 +1,704 @@
+/* @somedaytundra/jira: the Jira page, its status filter and its issue overlay, drawn in the SomedayTundra theme's
+   --st-* tokens so they follow Glacier Forest and Aurora. Import after Tailwind and the theme. The rules sit outside
+   Tailwind's layers, so Tailwind's preflight can't undo them. Every class is prefixed st-jira-.
+
+   To fit the page into a frame of your own, set these on an ancestor:
+     --st-jira-inset         space around the controls and the table (1rem); 0 sits them flush in a card
+     --st-jira-table-bg      the table's background (transparent, showing the page)
+     --st-jira-table-radius  the table frame's corners (0.625rem) */
+
+.st-jira-page,
+.st-jira-popover,
+.st-jira-overlay-backdrop {
+    --st-jira-radius: 0.625rem;
+    --st-jira-radius-md: calc(var(--st-jira-radius) - 2px);
+    --st-jira-header-bg: var(--st-accent-soft);
+    /* the line between rows: gray-300 */
+    --st-jira-row-line: #d1d5db;
+    /* control outlines and fills */
+    --st-jira-input: var(--st-line);
+    --st-jira-mono: var(--mono, var(--font-mono, ui-monospace)), monospace;
+}
+
+[data-theme='aurora'] :is(.st-jira-page, .st-jira-popover, .st-jira-overlay-backdrop) {
+    /* Aurora's st-accent-soft is translucent, which would let rows scroll through the sticky header: this is the same
+       tint (the accent at st-accent-soft's 11%) laid opaquely over the solid surface */
+    --st-jira-header-bg: color-mix(in srgb, var(--st-accent) 11%, var(--st-surface-solid));
+    /* gray-800 with its lightness raised 20%, so the line shows on near-black */
+    --st-jira-row-line: oklch(33.4% 0.033 256.85);
+    /* lifted off the near-black page */
+    --st-jira-input: #3B5169;
+}
+
+/* ---------- the page ---------- */
+
+.st-jira-page {
+    display: flex;
+    flex-direction: column;
+    /* fills its container, whether that's a block of a set height or a flex column */
+    flex: 1;
+    min-height: 0;
+    height: 100%;
+}
+
+.st-jira-muted {
+    color: var(--st-muted);
+}
+
+.st-jira-controls {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 1rem;
+    width: 100%;
+    padding: 0.5rem var(--st-jira-inset, 1rem);
+}
+
+.st-jira-table-frame {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    margin: 0 var(--st-jira-inset, 1rem) var(--st-jira-inset, 1rem);
+    overflow: hidden;
+    border: 1px solid var(--st-line);
+    border-radius: var(--st-jira-table-radius, var(--st-jira-radius));
+    background: var(--st-jira-table-bg, transparent);
+}
+
+.st-jira-table-scroll {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    overflow: auto;
+}
+
+.st-jira-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+
+    thead {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        background: var(--st-jira-header-bg);
+    }
+
+    th {
+        height: 2rem;
+        padding: 0 1rem;
+        text-align: left;
+        vertical-align: middle;
+        font-weight: 600;
+        /* so the sort arrow never drops under its header's name */
+        white-space: nowrap;
+        cursor: pointer;
+        user-select: none;
+
+        &:hover {
+            background: var(--st-accent-tint);
+            color: var(--st-accent-soft-ink);
+        }
+    }
+
+    td {
+        padding: 0.5rem 1rem;
+        text-align: left;
+        vertical-align: middle;
+        white-space: nowrap;
+
+        &[data-column='summary'] {
+            white-space: normal;
+        }
+    }
+
+    .st-jira-table-message {
+        padding: 1rem;
+        text-align: center;
+        white-space: normal;
+    }
+}
+
+.st-jira-row {
+    border-top: 1px solid var(--st-jira-row-line);
+    cursor: pointer;
+    transition: background-color 150ms;
+
+    &:hover,
+    &[data-selected] {
+        background: var(--st-line-soft);
+    }
+}
+
+.st-jira-key {
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--st-accent-soft-ink);
+}
+
+.st-jira-with-icon {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.st-jira-type-icon {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 1rem;
+    height: 1rem;
+}
+
+.st-jira-pills {
+    display: inline-flex;
+    gap: 0.25rem;
+}
+
+.st-jira-pills-wrap {
+    flex-wrap: wrap;
+}
+
+/* ---------- pills ---------- */
+
+.st-jira-status,
+.st-jira-component {
+    display: inline-block;
+    padding: 0.1rem 0.55rem;
+    border-radius: 0.25rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.45;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    background: #e5e7eb;
+    color: #374151;
+}
+
+.st-jira-status {
+    &[data-category='indeterminate'] {
+        background: #dbeafe;
+        color: #1e40af;
+    }
+
+    &[data-category='done'] {
+        background: #dcfce7;
+        color: #166534;
+    }
+
+    /* a "done" status that wasn't done, in rose so it doesn't read as finished work */
+    &[data-status="Won't Do"] {
+        background: #ffe4e6;
+        color: #9f1239;
+    }
+}
+
+/* each app maps its components onto these (componentTones); none is the status pills' blue or green */
+.st-jira-component {
+    &[data-tone='amber'] { background: #fef3c7; color: #92400e; }
+    &[data-tone='orange'] { background: #ffedd5; color: #9a3412; }
+    &[data-tone='rose'] { background: #ffe4e6; color: #9f1239; }
+    &[data-tone='pink'] { background: #fce7f3; color: #9d174d; }
+    &[data-tone='purple'] { background: #ede9fe; color: #5b21b6; }
+    &[data-tone='sky'] { background: #e0f2fe; color: #075985; }
+    &[data-tone='teal'] { background: #ccfbf1; color: #115e59; }
+}
+
+/* ---------- the status filter ---------- */
+
+.st-jira-status-select {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.st-jira-label {
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.375;
+    user-select: none;
+}
+
+.st-jira-status-select-wrapper {
+    display: flex;
+    flex-shrink: 0;
+}
+
+.st-jira-select-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    height: 2.25rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #262626;
+    border-radius: var(--st-jira-radius-md);
+    background: var(--st-page);
+    color: inherit;
+    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    outline: none;
+    transition: background-color 150ms, color 150ms, box-shadow 150ms;
+
+    &:hover,
+    &:focus-visible {
+        background: var(--st-accent-tint);
+        color: var(--st-accent-soft-ink);
+    }
+
+    &:focus-visible {
+        border-color: var(--st-accent);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--st-accent) 50%, transparent);
+    }
+
+    [data-theme='aurora'] & {
+        border-color: var(--st-jira-input);
+        background: color-mix(in srgb, var(--st-jira-input) 30%, transparent);
+
+        &:hover,
+        &:focus-visible {
+            background: color-mix(in srgb, var(--st-jira-input) 50%, transparent);
+        }
+    }
+}
+
+.st-jira-select-trigger-labels {
+    display: grid;
+    text-align: left;
+
+    > * {
+        grid-area: 1 / 1;
+    }
+
+    > [data-empty] {
+        color: #dc2626;
+    }
+}
+
+.st-jira-invisible {
+    visibility: hidden;
+}
+
+.st-jira-select-chevron {
+    flex-shrink: 0;
+    width: 1rem;
+    height: 1rem;
+    pointer-events: none;
+}
+
+.st-jira-selected-names {
+    overflow: hidden;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.st-jira-popover {
+    z-index: 50;
+    width: 16rem;
+    max-height: var(--radix-popover-content-available-height);
+    overflow-y: auto;
+    padding: 0.5rem;
+    border: 1px solid var(--st-line);
+    border-radius: var(--st-jira-radius-md);
+    background: var(--st-surface-solid);
+    color: var(--st-ink);
+    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+    outline: none;
+    transform-origin: var(--radix-popover-content-transform-origin);
+    animation: st-jira-pop-in 150ms ease-out;
+}
+
+.st-jira-option {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0;
+    cursor: pointer;
+}
+
+.st-jira-option-all {
+    margin-bottom: 0.5rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--st-line);
+    font-weight: 700;
+}
+
+.st-jira-option-group {
+    margin-bottom: 0.5rem;
+}
+
+.st-jira-option-group-name {
+    font-weight: 600;
+}
+
+.st-jira-option-status {
+    margin-left: 1rem;
+}
+
+.st-jira-checkbox {
+    display: grid;
+    flex-shrink: 0;
+    place-content: center;
+    width: 1rem;
+    height: 1rem;
+    padding: 0;
+    border: 1px solid var(--st-jira-input);
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    cursor: pointer;
+    outline: none;
+
+    &:focus-visible {
+        border-color: var(--st-accent);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--st-accent) 50%, transparent);
+    }
+
+    &[data-state='checked'] {
+        border-color: var(--st-accent);
+        background: var(--st-accent);
+        color: var(--st-accent-ink);
+    }
+
+    [data-theme='aurora'] &:not([data-state='checked']) {
+        background: color-mix(in srgb, var(--st-jira-input) 30%, transparent);
+    }
+}
+
+.st-jira-checkbox-indicator {
+    display: grid;
+    place-content: center;
+
+    svg {
+        width: 0.875rem;
+        height: 0.875rem;
+    }
+}
+
+.st-jira-tooltip {
+    z-index: 50;
+    width: fit-content;
+    padding: 0.375rem 0.75rem;
+    border-radius: var(--st-jira-radius-md, 0.5rem);
+    background: var(--st-accent-soft-ink);
+    color: var(--st-accent-ink);
+    font-size: 0.75rem;
+    line-height: 1rem;
+    text-wrap: balance;
+    animation: st-jira-pop-in 150ms ease-out;
+}
+
+.st-jira-tooltip-arrow {
+    fill: var(--st-accent-soft-ink);
+}
+
+@keyframes st-jira-pop-in {
+    from {
+        opacity: 0;
+        transform: scale(0.95);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .st-jira-popover,
+    .st-jira-tooltip {
+        animation: none;
+    }
+}
+
+/* ---------- the issue overlay ---------- */
+
+.st-jira-overlay-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    background: rgb(0 0 0 / 0.45);
+}
+
+.st-jira-overlay-panel {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 72rem;
+    height: 100%;
+    max-height: 56rem;
+    overflow: hidden;
+    border: 2px solid var(--st-accent-soft-ink);
+    border-radius: var(--st-jira-radius);
+    background: var(--st-surface-solid);
+    color: var(--st-ink);
+    box-shadow: rgb(0 0 0 / 0.1) 0 10px 15px -3px, rgb(0 0 0 / 0.05) 0 4px 6px -2px;
+    text-align: left;
+}
+
+.st-jira-overlay-header {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.75rem 1.5rem;
+    border-bottom: 1px solid var(--st-line);
+}
+
+.st-jira-overlay-crumb {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--st-muted);
+}
+
+.st-jira-overlay-nav {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.st-jira-overlay-nav-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--st-jira-radius-md);
+    background: none;
+    color: var(--st-accent-soft-ink);
+    cursor: pointer;
+
+    svg {
+        width: 1.25rem;
+        height: 1.25rem;
+    }
+
+    &:hover:not(:disabled) {
+        background: var(--st-accent-tint);
+    }
+
+    &:disabled {
+        opacity: 0.35;
+        cursor: default;
+    }
+}
+
+.st-jira-overlay-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 1.25rem 1.5rem;
+}
+
+.st-jira-overlay-title {
+    margin: 0 0 1.25rem;
+    font-size: 1.5rem;
+    font-weight: 600;
+    line-height: 2rem;
+    color: var(--st-ink);
+}
+
+.st-jira-overlay-columns {
+    display: grid;
+    gap: 2rem;
+
+    @media (min-width: 48rem) {
+        grid-template-columns: minmax(0, 1fr) 20rem;
+    }
+}
+
+.st-jira-overlay-main {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    min-width: 0;
+}
+
+.st-jira-overlay-section-heading {
+    margin: 0 0 0.5rem;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--st-accent-soft-ink);
+}
+
+.st-jira-overlay-body p {
+    margin: 0;
+}
+
+.st-jira-ref-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.st-jira-relation {
+    margin-right: 0.5rem;
+}
+
+.st-jira-issue-ref,
+.st-jira-user {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.st-jira-user img {
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 9999px;
+}
+
+.st-jira-comments {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.st-jira-comment {
+    padding-left: 0.75rem;
+    border-left: 3px solid var(--st-accent-tint);
+}
+
+.st-jira-comment-header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.25rem;
+    font-size: 0.875rem;
+}
+
+.st-jira-comment-author {
+    font-weight: 500;
+}
+
+.st-jira-overlay-aside {
+    display: flex;
+    flex-direction: column;
+    align-self: start;
+    gap: 0.75rem;
+}
+
+.st-jira-overlay-details {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    align-items: center;
+    gap: 0.75rem 1rem;
+    margin: 0;
+    padding: 1rem;
+    border: 1px solid var(--st-accent-tint);
+    border-radius: var(--st-jira-radius);
+    font-size: 0.875rem;
+
+    dd {
+        margin: 0;
+    }
+}
+
+.st-jira-overlay-dates {
+    padding: 0 0.25rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+}
+
+/* Jira's own rendered HTML; Tailwind's preflight strips list markers, margins and heading sizes, so put them back.
+   Its tints are mixed from the theme's ink, so code and quotes read on Aurora's dark panel too. */
+.st-jira-rich-text {
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+
+    p, ul, ol, pre, blockquote, table {
+        margin: 0.5rem 0;
+    }
+
+    > :first-child {
+        margin-top: 0;
+    }
+
+    ul {
+        list-style: disc;
+        padding-left: 1.5rem;
+    }
+
+    ol {
+        list-style: decimal;
+        padding-left: 1.5rem;
+    }
+
+    h1, h2, h3, h4, h5, h6 {
+        margin: 1rem 0 0.4rem;
+        font-weight: 600;
+        color: var(--st-ink);
+    }
+
+    h1 { font-size: 1.4rem; }
+    h2 { font-size: 1.2rem; }
+    h3 { font-size: 1.05rem; }
+
+    a[href] {
+        color: var(--st-accent-soft-ink);
+        text-decoration: underline;
+    }
+
+    code, tt {
+        padding: 0.05rem 0.25rem;
+        border-radius: 0.2rem;
+        background: color-mix(in oklab, var(--st-ink) 7%, transparent);
+        font-family: var(--st-jira-mono);
+        font-size: 0.9em;
+    }
+
+    pre {
+        padding: 0.75rem;
+        overflow-x: auto;
+        border-radius: var(--st-jira-radius-md);
+        background: color-mix(in oklab, var(--st-ink) 7%, transparent);
+
+        code {
+            padding: 0;
+            background: none;
+        }
+    }
+
+    blockquote {
+        padding-left: 0.75rem;
+        border-left: 3px solid color-mix(in oklab, var(--st-ink) 25%, transparent);
+        color: var(--st-muted);
+    }
+
+    table {
+        border-collapse: collapse;
+    }
+
+    th, td {
+        padding: 0.25rem 0.5rem;
+        border: 1px solid color-mix(in oklab, var(--st-ink) 25%, transparent);
+    }
+
+    img {
+        max-width: 100%;
+    }
+}
