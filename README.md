@@ -7,7 +7,7 @@ which holds the Jira token; nothing here ever sees it.
 
 | Import | What it gives you |
 |---|---|
-| `@somedaytundra/jira` | `JiraIssues` (the page), the query helpers (`useJiraIssues`, `jiraIssueQueryOptions`, ...), `sanitizeJiraHtml()`, the date and status helpers, and the payload types. |
+| `@somedaytundra/jira` | `JiraIssues` (the page), the query helpers (`useJiraIssues`, `jiraIssueQueryOptions`, ...), `sanitizeJiraHtml()`, the date and status helpers, the payload types, and `JiraIcon`: the Jira mark as an SVG in `currentColor`, sized and placed like a lucide icon, for an app's link to its Jira page. |
 | `@somedaytundra/jira/jira.css` | The page, filter, pills and overlay, in the theme's `--st-*` colors, so they follow Glacier Forest and Aurora. |
 
 Each app keeps only its choice of space, where the open issue lives in its URL, its localStorage prefix and its

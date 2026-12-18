@@ -1,3 +1,4 @@
+export {default as JiraIcon} from './JiraIcon.tsx'
 export {default as JiraIssues, type JiraIssuesProps} from './JiraIssues.tsx'
 export {
     jiraIconUrl,
