@@ -1,10 +1,11 @@
-import {type ReactNode, useEffect, useMemo} from 'react'
+import {type ReactNode, useEffect, useMemo, useState} from 'react'
 import {useQueryClient} from '@tanstack/react-query'
 
 import {jiraIssueQueryOptions, useJiraIssues, useJiraStatuses} from './api.ts'
 import JiraIssueOverlay from './JiraIssueOverlay.tsx'
 import {
     distinctStatuses,
+    filterIssuesByStatus,
     formatJiraDate,
     JIRA_COLUMNS,
     type JiraColumnId,
@@ -64,6 +65,7 @@ function cell(column: JiraColumnId, issue: JiraIssueSummary): ReactNode {
 }
 
 const EMPTY_ISSUES: JiraIssueSummary[] = []
+const NO_STATUSES: readonly string[] = []
 const NO_TONES: Readonly<Record<string, JiraTone>> = {}
 
 // the status filter's "To Do (ALL)" group; every other status goes under "Done (ALL)"
@@ -95,13 +97,29 @@ export default function JiraIssues({apiBaseUrl, project, selectedKey, onSelectKe
     const allIssues = issues ?? EMPTY_ISSUES
     const statuses = distinctStatuses([...(workflowStatuses ?? []), ...allIssues.map(issue => issue.status)])
     const statusNames = statuses.map(status => status.name)
-    const hiddenSet = new Set(hiddenStatuses)
-    const selectedStatuses = statusNames.filter(name => !hiddenSet.has(name))
-    const selectedSet = new Set(selectedStatuses)
-    // an issue with no status at all only shows when nothing is filtered out
-    const filteredIssues = allIssues.filter(issue =>
-        issue.status ? selectedSet.has(issue.status.name) : selectedStatuses.length === statusNames.length)
-    const setSelectedStatuses = (selected: string[]) => setHiddenStatuses(statusNames.filter(name => !selected.includes(name)))
+
+    // An issue opened from a link (a patch note's ticket pill, say) that the saved filter hides would sit outside the
+    // list, with no previous or next. So the list shows every status instead, for this visit only: nothing is saved,
+    // and the page comes back with the saved filter. It's checked each time the open issue changes, once the list has
+    // loaded, so stepping through issues or changing the filter with one open never flips it back on.
+    const [showingAllStatuses, setShowingAllStatuses] = useState(false)
+    const [checkedKey, setCheckedKey] = useState<string>()
+    if (issues && selectedKey !== checkedKey) {
+        setCheckedKey(selectedKey)
+        if (!showingAllStatuses && selectedKey && issues.some(issue => issue.key === selectedKey)
+            && !filterIssuesByStatus(issues, statusNames, hiddenStatuses).some(issue => issue.key === selectedKey)) {
+            setShowingAllStatuses(true)
+        }
+    }
+
+    const effectiveHiddenStatuses = showingAllStatuses ? NO_STATUSES : hiddenStatuses
+    const selectedStatuses = statusNames.filter(name => !effectiveHiddenStatuses.includes(name))
+    const filteredIssues = filterIssuesByStatus(allIssues, statusNames, effectiveHiddenStatuses)
+    // a filter the user picks is saved as usual, and ends the show-everything visit above
+    const setSelectedStatuses = (selected: string[]) => {
+        setShowingAllStatuses(false)
+        setHiddenStatuses(statusNames.filter(name => !selected.includes(name)))
+    }
 
     // "To Do" and "In Progress" under "To Do (ALL)"; every other status (In Review, Done, Won't Do, and any added to
     // the workflow later) under "Done (ALL)"
@@ -118,8 +136,8 @@ export default function JiraIssues({apiBaseUrl, project, selectedKey, onSelectKe
     const rows = sortIssues(filteredIssues, sorting)
     const [{id: sortedColumn, desc: sortedDesc}] = sorting
 
-    // prev/next walk the list exactly as it's currently shown, filtered and sorted; an issue opened from a link that
-    // the filter hides has no place in that list, so it gets neither
+    // prev/next walk the list exactly as it's currently shown, filtered and sorted (an issue opened from a link that the
+    // saved filter hides is in it, since the list then shows every status)
     const selectedIndex = rows.findIndex(issue => issue.key === selectedKey)
     const previousKey = selectedIndex > 0 ? rows[selectedIndex - 1].key : undefined
     const nextKey = selectedIndex >= 0 && selectedIndex < rows.length - 1 ? rows[selectedIndex + 1].key : undefined

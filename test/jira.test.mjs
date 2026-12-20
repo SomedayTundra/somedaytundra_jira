@@ -4,6 +4,7 @@ import {test} from 'node:test'
 
 import {
     distinctStatuses,
+    filterIssuesByStatus,
     formatJiraDate,
     formatJiraTimestamp,
     nextSorting,
@@ -95,4 +96,18 @@ test('distinct statuses come out once each, in workflow order', () => {
     const done = {name: 'Done', category: 'done'}
     const todo = {name: 'To Do', category: 'new'}
     assert.deepEqual(distinctStatuses([done, null, todo, done]), [todo, done])
+})
+
+test('the status filter hides its hidden statuses, and issues with no status unless it hides none', () => {
+    const issues = [
+        issue('DSH-1', {status: {name: 'To Do', category: 'new'}}),
+        issue('DSH-2', {status: {name: 'Done', category: 'done'}}),
+        issue('DSH-3', {status: null}),
+    ]
+    const names = ['To Do', 'Done']
+    assert.deepEqual(keys(filterIssuesByStatus(issues, names, [])), ['DSH-1', 'DSH-2', 'DSH-3'])
+    assert.deepEqual(keys(filterIssuesByStatus(issues, names, ['Done'])), ['DSH-1'])
+    assert.deepEqual(keys(filterIssuesByStatus(issues, names, ['To Do', 'Done'])), [])
+    // a saved status the workflow no longer has hides nothing
+    assert.deepEqual(keys(filterIssuesByStatus(issues, names, ['Retired'])), ['DSH-1', 'DSH-2', 'DSH-3'])
 })
