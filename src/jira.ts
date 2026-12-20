@@ -21,6 +21,18 @@ export function distinctStatuses(statuses: (JiraStatus | null)[]): JiraStatus[] 
     return [...byName.values()].sort(compareStatuses)
 }
 
+/**
+ * The issues the status filter shows: those in a status it doesn't hide. An issue with no status at all only shows
+ * when none of `statusNames` is hidden.
+ */
+export function filterIssuesByStatus(
+    issues: JiraIssueSummary[], statusNames: readonly string[], hiddenStatuses: readonly string[],
+): JiraIssueSummary[] {
+    const hidden = new Set(hiddenStatuses)
+    const hidesNone = statusNames.every(name => !hidden.has(name))
+    return issues.filter(issue => issue.status ? !hidden.has(issue.status.name) : hidesNone)
+}
+
 // Jira's default priority scheme, highest first; anything custom sorts after these
 const PRIORITY_ORDER = ['Highest', 'High', 'Medium', 'Low', 'Lowest']
 

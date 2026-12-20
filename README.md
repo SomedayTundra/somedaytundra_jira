@@ -26,7 +26,10 @@ components' pill colors. Everything else lives here, so a fix lands in both apps
   steps through all, each group, then each status. The sort and the statuses filtered *out* are saved in localStorage
   (so a status added to the workflow later shows up selected).
 - **The overlay** opens on a row click. Previous and next walk the list as it's filtered and sorted, and the
-  neighbours are prefetched. Escape, or any other click that doesn't end a text selection, closes it.
+  neighbours are prefetched. Escape, or any other click that doesn't end a text selection, closes it. An issue opened
+  from a link (`selectedKey`) that the saved filter hides switches the list to All Statuses, so it has neighbours too.
+  That switch is for this visit only: it isn't saved, and the page comes back with the saved filter. Picking a filter
+  ends it and is saved as usual.
 - **Jira's HTML** always goes through `sanitizeJiraHtml()`: the package's own DOMPurify instance, which also drops
   images and un-links anchors that point into the authenticated Jira API, and opens real links in a new tab.
 
