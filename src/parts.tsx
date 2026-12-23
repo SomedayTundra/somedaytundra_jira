@@ -62,7 +62,7 @@ export function UserChip({user}: { user: JiraUser | null }) {
     )
 }
 
-// Lucide's chevron-up, chevron-down and check, drawn inline so the package needs no icon library
+// Lucide's icons, drawn inline so the package needs no icon library
 const ICON_PROPS = {
     xmlns: 'http://www.w3.org/2000/svg',
     viewBox: '0 0 24 24',
@@ -84,4 +84,16 @@ export function ChevronDownIcon({className}: { className?: string }) {
 
 export function CheckIcon({className}: { className?: string }) {
     return <svg {...ICON_PROPS} className={className}><path d='M20 6 9 17l-5-5'/></svg>
+}
+
+export function CloseIcon({className}: { className?: string }) {
+    return <svg {...ICON_PROPS} className={className}><path d='M18 6 6 18'/><path d='m6 6 12 12'/></svg>
+}
+
+export function MaximizeIcon({className}: { className?: string }) {
+    return <svg {...ICON_PROPS} className={className}><path d='M15 3h6v6'/><path d='m21 3-7 7'/><path d='m3 21 7-7'/><path d='M9 21H3v-6'/></svg>
+}
+
+export function RestoreIcon({className}: { className?: string }) {
+    return <svg {...ICON_PROPS} className={className}><path d='m14 10 7-7'/><path d='M20 10h-6V4'/><path d='m3 21 7-7'/><path d='M4 14h6v6'/></svg>
 }

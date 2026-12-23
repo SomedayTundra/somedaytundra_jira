@@ -211,6 +211,9 @@ export default function JiraIssues({apiBaseUrl, project, selectedKey, onSelectKe
                         onClose={() => onSelectKey(undefined)}
                         onPrevious={previousKey ? () => onSelectKey(previousKey) : undefined}
                         onNext={nextKey ? () => onSelectKey(nextKey) : undefined}
+                        previousEntry={selectedIndex > 0 ? rows[selectedIndex - 1] : undefined}
+                        nextEntry={nextKey ? rows[selectedIndex + 1] : undefined}
+                        position={selectedIndex >= 0 ? {index: selectedIndex, total: rows.length} : undefined}
                     />
                 )}
             </div>

@@ -1,6 +1,6 @@
 {
   "name": "@somedaytundra/jira",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "The SomedayTundra Jira page: a read-only, sortable and filterable view of one Jira space, with an issue overlay, for the server's /api/jira proxy.",
   "private": true,
   "type": "module",

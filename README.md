@@ -25,8 +25,13 @@ components' pill colors. Everything else lives here, so a fix lands in both apps
   "To Do (ALL)" for To Do and In Progress, "Done (ALL)" for the rest, then each status with its count). Its mousewheel
   steps through all, each group, then each status. The sort and the statuses filtered *out* are saved in localStorage
   (so a status added to the workflow later shows up selected).
-- **The overlay** opens on a row click. Previous and next walk the list as it's filtered and sorted, and the
-  neighbours are prefetched. Escape, or any other click that doesn't end a text selection, closes it. An issue opened
+- **The overlay** opens on a row click, as a modeless window (DSH-44): no backdrop, so the list behind stays usable,
+  and a row click there opens that issue in the window, whose row is highlighted and scrolled into view. Drag it by its
+  title bar, resize it from any edge or corner, and double-click the title bar (or use its button) to maximize; it
+  keeps its size and place while the page is loaded. Previous and Next, centered in the title bar with "3 of 45"
+  between them, walk the list as it's filtered and sorted, and the neighbours are prefetched. The mouse wheel steps
+  too, one issue per flick, wherever it isn't over something that scrolls (so a long description still scrolls). The
+  X or Escape closes it. The detail's side column moves under the description when the window is narrow. An issue opened
   from a link (`selectedKey`) that the saved filter hides switches the list to All Statuses, so it has neighbours too.
   That switch is for this visit only: it isn't saved, and the page comes back with the saved filter. Picking a filter
   ends it and is saved as usual.
