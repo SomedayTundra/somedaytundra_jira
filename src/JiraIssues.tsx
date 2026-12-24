@@ -204,6 +204,11 @@ export default function JiraIssues({apiBaseUrl, project, selectedKey, onSelectKe
                         </table>
                     </div>
                 </div>
+                {/* the issue window's grab cursors are KIRUPAicons, whose license (free for personal, non-commercial
+                    use) asks for this credit */}
+                <p className='st-jira-credit'>
+                    Icons by <a href='https://www.kirupa.com/icons.htm' target='_blank' rel='noreferrer'>kirupa.com</a>
+                </p>
                 {selectedKey && (
                     <JiraIssueOverlay
                         issueKey={selectedKey}
