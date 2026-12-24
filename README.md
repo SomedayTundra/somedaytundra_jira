@@ -35,6 +35,12 @@ components' pill colors. Everything else lives here, so a fix lands in both apps
   from a link (`selectedKey`) that the saved filter hides switches the list to All Statuses, so it has neighbours too.
   That switch is for this visit only: it isn't saved, and the page comes back with the saved filter. Picking a filter
   ends it and is saved as usual.
+- **The window's grab cursors** (open hand over the title bar, fist while dragging) are
+  [KIRUPAicons](https://www.kirupa.com/icons.htm) PNGs in its Smooooth style, in place of the browser's own grainy
+  ones (DSH-44), embedded in `jira.css` as
+  data URIs (32 px, plus 64 px for high-DPI screens). They're free for personal, non-commercial use with the credit
+  "Icons by kirupa.com", which the page shows under the table (`.st-jira-credit`); keep it while they're used.
+  Commercial use needs KIRUPAicons Pro.
 - **Jira's HTML** always goes through `sanitizeJiraHtml()`: the package's own DOMPurify instance, which also drops
   images and un-links anchors that point into the authenticated Jira API, and opens real links in a new tab.
 
